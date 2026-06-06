@@ -65,18 +65,34 @@ export default class HttpProvider<
 		payload: Web3APIPayload<API, Method>,
 		requestOptions?: RequestInit,
 	): Promise<JsonRpcResponseWithResult<ResultType>> {
+		const { timeout } = this.httpProviderOptions ?? {};
+		const abortController = timeout !== undefined ? new AbortController() : undefined;
+		let timeoutId: ReturnType<typeof setTimeout> | undefined;
+
+		if (abortController && timeout !== undefined) {
+			timeoutId = setTimeout(() => abortController.abort(), timeout);
+		}
+
 		const providerOptionsCombined = {
 			...this.httpProviderOptions?.providerOptions,
 			...requestOptions,
 		};
-		const response = await fetch(this.clientUrl, {
-			...providerOptionsCombined,
-			method: 'POST',
-			headers: {
-				...providerOptionsCombined.headers,
-				'Content-Type': 'application/json',
+		const response = await fetch(
+			this.clientUrl,
+			{
+				...providerOptionsCombined,
+				method: 'POST',
+				headers: {
+					...providerOptionsCombined.headers,
+					'Content-Type': 'application/json',
+				},
+				signal: abortController?.signal ?? providerOptionsCombined.signal,
+				body: JSON.stringify(payload),
 			},
-			body: JSON.stringify(payload),
+		).finally(() => {
+			if (timeoutId !== undefined) {
+				clearTimeout(timeoutId);
+			}
 		});
 		if (!response.ok) {
 			// eslint-disable-next-line @typescript-eslint/no-unsafe-argument

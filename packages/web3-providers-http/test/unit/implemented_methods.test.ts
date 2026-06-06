@@ -63,5 +63,20 @@ describe('HttpProvider - implemented methods', () => {
 
 			await expect(httpProvider.request(jsonRpcPayload)).rejects.toThrow(ResponseError);
 		});
+
+		it('should abort request when timeout is reached', async () => {
+			const timedProvider = new HttpProvider('http://localhost:8545', { timeout: 1 });
+			const abortError = new Error('The operation was aborted.');
+			abortError.name = 'AbortError';
+
+			fetchMock.mockImplementationOnce(
+				(_url: RequestInfo, options?: RequestInit) =>
+					new Promise<Response>((_resolve, reject) => {
+						options?.signal?.addEventListener('abort', () => reject(abortError));
+					}),
+			);
+
+			await expect(timedProvider.request(jsonRpcPayload)).rejects.toThrow(abortError);
+		});
 	});
 });
